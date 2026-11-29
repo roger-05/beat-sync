@@ -96,11 +96,6 @@ All constants are at the top of `bpm_detector.py`: `BPM_LO` / `BPM_HI` (tempo ra
 |---|---|
 | `pactl/parec not found` | Install `libpulse` (and `pipewire-pulse` if you use PipeWire). |
 | Status stays at "Listening..." | Run `python bpm_detector.py --list`, then try the source explicitly with `--source NAME.monitor` or pick it in the settings. |
-| Overlay can't be dragged on Hyprland | See [Hyprland](#hyprland). It must be floating or bypass the window manager; use `BEAT_SYNC_DEBUG=1` to see what happens. |
-| GIF follows the music, not my BPM | Tick **Override detected BPM**. Without it the custom BPM is ignored. |
-| Overlay is in the wrong place or on the wrong monitor | Choose a corner and a monitor in the settings, or use Move mode. |
-| Speed looks wrong | Enable **Override detected BPM** and adjust **Custom BPM**. |
-| Output device changed | Automatic mode follows the default output by itself. If a specific source was chosen, press **Refresh** or pick another. |
 
 ## Known limitations
 
