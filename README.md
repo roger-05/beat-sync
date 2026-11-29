@@ -2,7 +2,7 @@
 
 A desktop overlay that shows a dancing GIF and plays it in time with whatever music your computer is playing. It listens to your system audio, detects the tempo, and speeds the GIF up or slows it down to match.
 
-- Drop in your own GIFs (usually transparent) and pick one as the overlay.
+- Drop in your own GIFs (usually transparent)(or use mine) and pick one as the overlay.
 - Transparent, always-on-top, click-through window that you can **drag anywhere** when you need to.
 - Idle when nothing is playing: the overlay hides and its timers stop.
 
@@ -16,7 +16,9 @@ Linux (PipeWire / PulseAudio) is supported AS OF NOW. Packaged releases and Wind
 
 ## Install
 
-```
+```bash
+git clone https://github.com/roger-05/beat-sync.git
+cd beat-sync
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
