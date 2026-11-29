@@ -1,12 +1,14 @@
 # Beat Sync
 
-A desktop overlay that shows a dancing GIF and plays it in time with whatever music your computer is playing. It listens to your system audio, detects the tempo, and speeds the GIF up or slows it down to match.
+A desktop overlay that syncs a gif to currently playing audio. 
+It listens to your system audio, detects the bpm, and speeds up / slows down gif playback rate.
 
-- Drop in your own GIFs (usually transparent)(or use mine) and pick one as the overlay.
+- Drop in your own gifs (usually transparent)(or use mine) and pick one as the overlay.
 - Transparent, always-on-top, click-through window that you can **drag anywhere** when you need to.
 - Idle when nothing is playing: the overlay hides and its timers stop.
 
-Only Linux (PipeWire / PulseAudio) is supported AS OF NOW. Packaged releases and Windows support are planned.
+Only Linux (PipeWire / PulseAudio) is supported AS OF NOW. 
+Packaged releases and Windows support are planned.
 
 ## Requirements
 
@@ -64,24 +66,6 @@ https://github.com/user-attachments/assets/5742d1f1-8450-4341-bbd4-63491e1f7c07
 
 Closing the settings window hides it to the tray. Without a system tray, closing it quits the program.
 
-### Moving the overlay
-
-The overlay is click-through by default, so it never gets in your way. To reposition it:
-
-1. Tick **Move mode** in the settings window (or **Move overlay** in the tray menu). The overlay appears with a dashed blue outline, even if no music is playing. While Move mode is on, the overlay can be clicked and focused; it goes back to click-through when you untick it.
-2. Drag it with the left mouse button. It stays at least partly on screen, so you can't lose it.
-3. Untick Move mode. The position is saved and restored on the next start.
-
-Choosing a corner from the **Position** list resets it.
-
-### DVD-logo bounce
-
-Choose **Bounce (DVD logo)** as the position and the GIF glides across the monitor at a constant speed and bounces off the edges, like the old DVD screensaver. The direction is random, so it doesn't repeat the same path. It pauses while Move mode is on, and dragging it to a spot ends the bounce. Set the speed with **Bounce speed**.
-
-On Hyprland the bounce moves a real window through Hyprland's IPC. When it starts, it waits for Hyprland to know about the overlay, makes it floating if it is tiled, and from then on uses Hyprland's own coordinates and monitor layout (the monitor the window is on) for the whole run. If Hyprland never lists the overlay (for example with **Bypass window manager**), or keeps rejecting moves, it switches to plain window moves using Qt's coordinates instead. It never mixes the two, which is what could throw the window off-screen.
-
-Hyprland's move animation can make the bounce look laggy. Add `no_anim` to the window rule, or use **Bypass window manager**, for smooth motion.
-
 ## Hyprland
 
 The overlay is an XWayland window. Dragging and bouncing move a real window, so it has to be **floating** (or unmanaged). There are two ways to get that:
@@ -101,32 +85,6 @@ hl.window_rule({
 ```
 
 **Option B: no config.** Enable **Bypass window manager** in the settings. The overlay becomes an override-redirect window, which Hyprland doesn't tile or animate.
-
-## BPM detection
-
-The detector is written in numpy and runs about 0.4% of one CPU core.
-
-1. Audio is captured as 22.05 kHz mono and turned into a spectrogram (46 ms windows every 11.6 ms), grouped into 24 mel bands and log-compressed.
-2. Positive changes between frames (spectral flux, SuperFlux style) give an *onset strength* signal for four frequency groups from bass to treble. Each group is analysed separately, so hi-hats cannot drown out the kick drum.
-3. Every 0.5 s, the autocorrelation of the last 8 seconds (recent audio weighted more) is combined over all groups. Each candidate tempo is scored by comb-summing the autocorrelation at 1, 2, 3 and 4 beat periods, which gives much finer resolution than a single peak. A parabolic fit refines the peak to well under 1 BPM.
-4. A confidence check rejects unclear results, so music without a beat (noise, sustained pads) doesn't produce a made-up tempo. The overlay keeps the last good value through short breakdowns, and drops it after 20 s without a confident beat.
-5. Smoothing: the first confident estimate is used immediately; small changes are followed smoothly; a large change must be seen three times in a row (1.5 s) before it is accepted, which is how a song change is picked up.
-
-Compared with the previous aubio-based version, the first reading now appears about **3 seconds** after music starts instead of roughly 9 or more.
-
-Measured on synthetic test tracks (kick, snare, hi-hats, bass, pads, reverb; 62-185 BPM, with swing, quiet and dry mixes):
-
-| | Result |
-|---|---|
-| First reading after music starts | about 3 s |
-| Typical error | 0.05-0.3% (well under 1 BPM) |
-| Gapless tempo change (e.g. 120 → 150 BPM) | locked on after about 4-5 s |
-| New song after silence | about 3 s |
-| Device change (e.g. Bluetooth headphones) | follows automatically within about 3 s |
-
-These numbers come from synthetic audio, which is cleaner than real music. Real recordings with weak drums, heavy syncopation or tempo changes will be less precise.
-
-Tempos are folded into roughly 80-160 BPM (with a 3% margin at each end), so a 70 BPM song is read as 140. When a result is an exact 2x or 0.5x of the current value, the detector keeps the current octave so the detected BPM stays stable near the edges.
 
 ### Tuning
 
