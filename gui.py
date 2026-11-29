@@ -117,7 +117,7 @@ class SettingsWindow(QWidget):
         self.preview.toggled.connect(c.set_preview)
         form.addRow(self.preview)
         self.unlock = QCheckBox("Move mode: drag the overlay with the left mouse button")
-        self.unlock.toggled.connect(c.set_unlocked)       # 保存はしない。起動時は常にロック（クリック透過）状態
+        self.unlock.toggled.connect(self._set_move_mode)  # 保存はしない。起動時は常にロック（クリック透過）状態
         form.addRow(self.unlock)
 
         self.opacity = QSlider(Qt.Horizontal)
@@ -267,6 +267,14 @@ class SettingsWindow(QWidget):
     def _refresh_sources(self):
         self.populate_sources()
         self.ctl.set_source(self.source.currentData())    # キャプチャを作り直し、『Automatic』を解決し直す
+
+    def _set_move_mode(self, on):
+        if on:
+            self.show()
+            self.raise_()
+            self.ctl.set_unlocked(on, (self.windowTitle(), self.frameGeometry()))
+        else:
+            self.ctl.set_unlocked(on)
 
     def _on_source_changed(self, *_):
         self.ctl.set_source(self.source.currentData())

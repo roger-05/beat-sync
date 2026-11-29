@@ -175,11 +175,11 @@ class Controller:
         self._set("preview", on)
         self.poll()
 
-    def set_unlocked(self, on):
+    def set_unlocked(self, on, move_anchor=None):
         """移動モードの切り替え。オンの間は無音でも表示され、ドラッグで動かせる。"""
         self.unlocked = on
         self.hint = None
-        self.overlay.set_draggable(on)
+        self.overlay.set_draggable(on, move_anchor)
         self.poll()
         if on:
             QTimer.singleShot(600, self._check_tiled)     # ウィンドウが表示されてから Hyprland に問い合わせる

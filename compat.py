@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import socket
 import sys
 from pathlib import Path
@@ -63,6 +64,9 @@ def debug(message):
         print(f"[{APP_NAME}] {message}", flush=True)
 
 
+_dumped = False
+
+
 class HyprlandIPC:
     """Hyprland の IPC ソケットを直接たたく小さなクライアント（hyprctl を起動しないので軽い）。
 
@@ -73,6 +77,7 @@ class HyprlandIPC:
 
     def __init__(self, path):
         self.path = path
+        self._lua_dispatch = None
 
     @staticmethod
     def create():
@@ -121,27 +126,97 @@ class HyprlandIPC:
         except (TypeError, KeyError, ValueError):
             return None
 
-    def window(self, title):
+    def _uses_lua_dispatch(self):
+        if self._lua_dispatch is None:
+            version = self.query("version")
+            value = version.get("version") if isinstance(version, dict) else None
+            match = re.match(r"v?(\d+)\.(\d+)", value if isinstance(value, str) else "")
+            self._lua_dispatch = bool(match and tuple(map(int, match.groups())) >= (0, 55))
+        return self._lua_dispatch
+
+    def _dispatch(self, legacy, lua):
+        command = lua if self._uses_lua_dispatch() else legacy
+        reply = self.request(command)
+        return bool(reply) and reply.strip() == "ok", reply
+
+    def window(self, title, size=None):
         """タイトルが一致するウィンドウの情報（address, at, size, floating など）。無ければ None。"""
-        for client in self.query("clients") or []:
-            if client.get("title") == title:
-                return client
-        return None
+        clients = self.query("clients") or []
+        matches = [c for c in clients if c.get("title") == title or c.get("initialTitle") == title]
+        if not matches and size:
+            # タイトルが一致しない（空など）ときは、大きさと「それらしいクラス名」で探す
+            def near(c):
+                try:
+                    return abs(c["size"][0] - size[0]) <= 2 and abs(c["size"][1] - size[1]) <= 2
+                except (KeyError, TypeError, IndexError):
+                    return False
+            hints = ("beat", "python", "main.py", "overlay")
+            matches = [c for c in clients if near(c) and c.get("xwayland", True)
+                       and (not c.get("title") or any(h in (c.get("class") or "").lower() for h in hints))]
+            if matches:
+                debug(f"overlay matched by size, not title: {matches[-1].get('title')!r} class={matches[-1].get('class')!r}")
+        if not matches:
+            global _dumped
+            if not _dumped:
+                _dumped = True
+                debug("Hyprland clients (title / class / size / xwayland): " + "; ".join(
+                    f"{c.get('title')!r} / {c.get('class')!r} / {c.get('size')} / {c.get('xwayland')}" for c in clients))
+        live = [c for c in matches if c.get("mapped", True) and not c.get("hidden", False)]
+        return (live or matches or [None])[-1]       # ウィンドウが作り直された直後は古い同名のものが残ることがある
 
     def move_window(self, address, x, y):
-        reply = self.request(f"dispatch movewindowpixel exact {int(x)} {int(y)},address:{address}")
-        ok = bool(reply) and reply.strip() == "ok"
+        x, y = int(x), int(y)
+        selector = f"address:{address}"
+        ok, reply = self._dispatch(
+            f"dispatch movewindowpixel exact {x} {y},{selector}",
+            f"dispatch hl.dsp.window.move({{ x = {x}, y = {y}, relative = false, window = {json.dumps(selector)} }})")
         if not ok:
             debug(f"movewindowpixel failed: {reply!r}")
         return ok
 
     def set_floating(self, address):
         """ウィンドウを floating にする（既に floating のときは何もしない）。タイル配置のままだと動かせないため。"""
-        reply = self.request(f"dispatch setfloating address:{address}")
-        ok = bool(reply) and reply.strip() == "ok"
+        selector = f"address:{address}"
+        ok, reply = self._dispatch(
+            f"dispatch setfloating {selector}",
+            f"dispatch hl.dsp.window.float({{ action = \"set\", window = {json.dumps(selector)} }})")
         if not ok:
             debug(f"setfloating failed: {reply!r}")
         return ok
+
+    def focus_window(self, address):
+        """ウィンドウにフォーカスを移す。フォーカスの無い XWayland ウィンドウはクリックを受け取れないことがあるため。"""
+        selector = f"address:{address}"
+        ok, _ = self._dispatch(
+            f"dispatch focuswindow {selector}",
+            f"dispatch hl.dsp.focus({{ window = {json.dumps(selector)} }})")
+        return ok
+
+    def raise_window(self, address):
+        """ウィンドウを一番手前に出す。"""
+        selector = f"address:{address}"
+        ok, _ = self._dispatch(
+            f"dispatch alterzorder top,{selector}",
+            f"dispatch hl.dsp.window.alter_zorder({{ mode = \"top\", window = {json.dumps(selector)} }})")
+        return ok
+
+    def desktop_area(self):
+        """全モニターを合わせた領域 (x, y, 幅, 高さ)。論理座標。取得できなければ None。"""
+        rects = []
+        for m in self.query("monitors") or []:
+            try:
+                scale = float(m.get("scale") or 1.0)
+                w, h = m["width"] / scale, m["height"] / scale
+                if int(m.get("transform", 0)) % 2 == 1:
+                    w, h = h, w
+                rects.append((m["x"], m["y"], m["x"] + w, m["y"] + h))
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not rects:
+            return None
+        x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+        x1, y1 = max(r[2] for r in rects), max(r[3] for r in rects)
+        return int(x0), int(y0), int(x1 - x0), int(y1 - y0)
 
     def monitor_area(self, name=None, near=None):
         """モニターの使える領域 (x, y, 幅, 高さ)。論理座標で、バーなどの予約領域は除く。
