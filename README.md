@@ -38,6 +38,12 @@ python overlay.py my.gif --rate 1.5 --drag   # test the overlay on its own (or -
 BEAT_SYNC_DEBUG=1 python main.py             # print drag / Hyprland debug output
 ```
 
+# Demo
+
+
+https://github.com/user-attachments/assets/5742d1f1-8450-4341-bbd4-63491e1f7c07
+
+
 ### Settings window
 
 | Setting | Description |
