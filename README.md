@@ -6,7 +6,7 @@ A desktop overlay that shows a dancing GIF and plays it in time with whatever mu
 - Transparent, always-on-top, click-through window that you can **drag anywhere** when you need to.
 - Idle when nothing is playing: the overlay hides and its timers stop.
 
-Linux (PipeWire / PulseAudio) is supported AS OF NOW. Packaged releases and Windows support are planned, see [Roadmap](#roadmap).
+Only Linux (PipeWire / PulseAudio) is supported AS OF NOW. Packaged releases and Windows support are planned.
 
 ## Requirements
 
@@ -163,6 +163,4 @@ Settings and GIFs use `beat-sync` folders under the platform's standard config a
 ## Roadmap
 
 - Packaged releases are planned: an AUR package and AppImage for Linux, and an executable for Windows.
-- A WASAPI loopback capture class for Windows (`parec` doesn't exist there). On Windows the `xcb` override and the Hyprland helper are skipped automatically, but overlay behavior there has not been tested.
-- Move the modules into a proper Python package (`beat_sync/`) with a `pyproject.toml` and entry point. The current flat layout is fine for running from source but would put generic module names like `main` and `gui` into site-packages.
-- A desktop entry, icon, and the packaging recipes (`PKGBUILD`, PyInstaller spec).
+
