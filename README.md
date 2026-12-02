@@ -7,8 +7,7 @@ It listens to your system audio, detects the bpm, and speeds up / slows down gif
 - Transparent, always-on-top, click-through window that you can **drag anywhere** when you need to.
 - Idle when nothing is playing: the overlay hides and its timers stop.
 
-Only Linux (PipeWire / PulseAudio) is supported AS OF NOW. 
-Packaged releases and Windows support are planned.
+Developed on Arch Linux with Hyprland. Linux with PipeWire/PulseAudio and X11 or XWayland is supported; other compositors are untested. Windows support is in progress; beat detection is not yet available there. Packaged releases are planned.
 
 ## Requirements
 
@@ -20,7 +19,7 @@ Packaged releases and Windows support are planned.
 
 ```bash
 git clone https://github.com/roger-05/beat-sync.git
-cd beat-sync
+cd beat-sync-main
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -116,4 +115,3 @@ Settings and GIFs use `beat-sync` folders under the platform's standard config a
 ## Roadmap
 
 - Packaged releases are planned: an AUR package and AppImage for Linux, and an executable for Windows.
-
