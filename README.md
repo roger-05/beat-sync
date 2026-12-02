@@ -7,7 +7,9 @@ It listens to your system audio, detects the bpm, and speeds up / slows down gif
 - Transparent, always-on-top, click-through window that you can **drag anywhere** when you need to.
 - Idle when nothing is playing: the overlay hides and its timers stop.
 
-Developed on Arch Linux with Hyprland. Linux with PipeWire/PulseAudio and X11 or XWayland is supported; other compositors are untested. Windows support is in progress; beat detection is not yet available there. Packaged releases are planned.
+> Developed on Arch Linux Hyprland.
+> Should work on essentially any linux distro with wayland or x11. Other compositors are non-tested, they might work.
+> Windows support is in progress, the app, gif loading and everything works apart from beat detection. Working on that.
 
 ## Requirements
 
