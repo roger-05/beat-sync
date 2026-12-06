@@ -113,6 +113,9 @@ def test_windows_missing_soundcard_package_is_a_readable_error(monkeypatch):
 
 
 # --- fake pactl / parec (Linux backend) -------------------------------------
+linux_only = pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX shell scripts")
+
+
 @pytest.fixture
 def fake_pulse(tmp_path, monkeypatch):
     pactl = tmp_path / "pactl"
@@ -130,12 +133,14 @@ def fake_pulse(tmp_path, monkeypatch):
     monkeypatch.setattr(ac, "IS_WINDOWS", False)
 
 
+@linux_only
 def test_linux_sources_and_default_monitor(fake_pulse):
     assert ac.list_sources() == ["alsa_input.mic", "alsa_output.a.monitor", "alsa_output.b.monitor"]
     assert ac.list_monitor_sources() == ["alsa_output.a.monitor", "alsa_output.b.monitor"]
     assert ac.find_monitor_source() == "alsa_output.b.monitor"
 
 
+@linux_only
 def test_linux_parec_read_interrupt_close(fake_pulse):
     cap = ac.open_capture("alsa_output.b.monitor", 22050, 1024)
     assert len(cap.read(4096)) == 4096
@@ -146,6 +151,7 @@ def test_linux_parec_read_interrupt_close(fake_pulse):
     assert time.monotonic() - started < 3
 
 
+@linux_only
 def test_linux_missing_tools_message(monkeypatch):
     monkeypatch.setattr(ac, "IS_WINDOWS", False)
     monkeypatch.setenv("PATH", "/nonexistent")

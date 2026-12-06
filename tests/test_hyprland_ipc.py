@@ -2,11 +2,15 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
 from compat import HyprlandIPC, hyprland_window_floating    # noqa: E402
 from fake_hyprland import FakeHyprland                      # noqa: E402
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Hyprland only exists on Linux")
 
 
 def test_queries_and_move():
