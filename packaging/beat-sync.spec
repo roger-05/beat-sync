@@ -46,6 +46,8 @@ DROP = (
     "libstdc++.so", "libgcc_s.so", "libGL.so", "libGLX.so", "libEGL.so", "libdrm.so", "libgbm.so",
     # X11/XCB core, D-Bus and GLib: Qt talks to the user's display server and session bus through these, and the AppImage
     # community exclude list leaves them to the host as well. (The libxcb-* helper libraries, e.g. libxcb-cursor, stay bundled.)
+    # Keyboard layouts (libxkbcommon): the bundled build aborted on the first key press on a newer distro. Always use the host's.
+    "libxkbcommon.so", "libxkbcommon-x11.so",
     "libX11.so", "libX11-xcb.so", "libxcb.so", "libdbus-1.so",
     "libglib-2.0.so", "libgio-2.0.so", "libgobject-2.0.so", "libgmodule-2.0.so", "libgthread-2.0.so",
     "libsystemd.so", "libselinux.so", "libmount.so", "libblkid.so", "libgcrypt.so", "libgpg-error.so",
