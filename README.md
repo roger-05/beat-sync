@@ -9,20 +9,30 @@ It listens to your system audio, detects the bpm, and speeds up / slows down gif
 
 > Developed on Arch Linux Hyprland.
 > Should work on essentially any linux distro with wayland or x11. Other compositors are non-tested, they might work.
-> Windows support is in progress, the app, gif loading and everything works apart from beat detection. Working on that.
+> Windows 10/11 is supported: audio is captured natively
 
 ## Requirements
 
-- Linux with PipeWire + `pipewire-pulse` (or PulseAudio). This provides `pactl` and `parec` through `libpulse`.
+**Linux:**
+- PipeWire + `pipewire-pulse` (or PulseAudio). This provides `pactl` and `parec` through `libpulse`.
 - Python 3.10+
 - An X11 session or XWayland. On Linux the app always runs Qt on the `xcb` backend (overriding any global `QT_QPA_PLATFORM`), because native Wayland ignores always-on-top, click-through and window positioning. Set `BEAT_SYNC_QPA` to use another backend (`BPM_DANCER_QPA` is also accepted for compatibility).
 
 ## Install
 
+**Windows:** download `BeatSync-windows-x64.zip` from the Releases page, unzip it anywhere and run `BeatSync.exe`.
+
+**Linux:** download `BeatSync-<version>-x86_64.AppImage` from the Releases page, then `chmod +x` it and run it.
+If it won't start, your distro may lack FUSE: run it with `--appimage-extract-and-run`.
+
+**Arch Linux:** `packaging/arch/PKGBUILD` builds a package (`makepkg -si` in that folder).
+
+**From source:**
+
 ```bash
 git clone https://github.com/roger-05/beat-sync.git
 cd beat-sync-main
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
@@ -33,6 +43,7 @@ python main.py                  # settings window + tray icon
 python main.py --minimized      # start in the tray
 python main.py --fake-bpm 128   # no audio capture, for testing
 python main.py --stats          # print CPU and memory use every 5 s (Linux)
+python main.py --version
 python main.py --gifs-dir DIR   # use another GIF folder
 
 python bpm_detector.py          # test BPM detection on its own
@@ -63,7 +74,7 @@ https://github.com/user-attachments/assets/5742d1f1-8450-4341-bbd4-63491e1f7c07
 | Position / Monitor | A screen corner, the center, or **Bounce (DVD logo)**, on the chosen monitor. Shows "Custom (dragged)" after you move it by hand. |
 | Bounce speed | Speed of the DVD-logo bounce in pixels per second. |
 | Bypass window manager | Makes the overlay an override-redirect window that the compositor leaves alone. |
-| Audio source | Automatic (follows the default output) or a specific `.monitor` source. |
+| Audio source | Automatic (follows the default output) or a specific output: a `.monitor` source on Linux, an output device on Windows. |
 
 Closing the settings window hides it to the tray. Without a system tray, closing it quits the program.
 
@@ -95,18 +106,22 @@ All constants are at the top of `bpm_detector.py`: `BPM_LO` / `BPM_HI` (tempo ra
 
 | Problem | What to check |
 |---|---|
-| `pactl/parec not found` | Install `libpulse` (and `pipewire-pulse` if you use PipeWire). |
+| `pactl/parec not found` (Linux) | Install `libpulse` (and `pipewire-pulse` if you use PipeWire). |
+| Windows: stays at "Listening..." while music plays | Check that the music plays on the *default* output device, or pick that device under Audio source. |
+| Windows: `soundcard` package is missing | Only when running from source: `pip install -r requirements.txt`. The release exe includes it. |
 | Status stays at "Listening..." | Run `python bpm_detector.py --list`, then try the source explicitly with `--source NAME.monitor` or pick it in the settings. |
 
 ## Known limitations
 
 - Always-on-top behavior depends on the compositor.
-- Linux only for now.
+- Windows captures the output device as a whole (loopback), so the BPM follows everything you hear, not one app.
+- Wayland-native windows are not supported on Linux (the app uses XWayland).
 
 
 | File | Purpose |
 |---|---|
-| `bpm_detector.py` | Audio capture (`ParecCapture`), the `BpmTracker` algorithm, background thread with auto-reconnect |
+| `audio_capture.py` | Audio capture backends: `parec` on Linux, WASAPI loopback on Windows |
+| `bpm_detector.py` | The `BpmTracker` algorithm and the background thread with auto-reconnect |
 | `overlay.py` | Overlay window, GIF decoding (done in a background thread), drag handling |
 | `main.py` | Controller, settings, tray icon, command line |
 | `gui.py` | Settings window |
@@ -114,6 +129,20 @@ All constants are at the top of `bpm_detector.py`: `BPM_LO` / `BPM_HI` (tempo ra
 
 Settings and GIFs use `beat-sync` folders under the platform's standard config and data locations for new installations. Existing `bpm-dancer` folders continue to be used when the corresponding `beat-sync` folder does not yet exist. The old `BPM_DANCER_QPA` and `BPM_DANCER_DEBUG` environment variables remain supported.
 
+## Building a release
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
+```
+
+```bash
+bash packaging/build_appimage.sh
+```
+
+
 ## Roadmap
 
-- Packaged releases are planned: an AUR package and AppImage for Linux, and an executable for Windows.
+- [x] windows Support
+- [x] increased linux support (x11)
+- [ ] linux pkgbuild
+- [x] linux appimage

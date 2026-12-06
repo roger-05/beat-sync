@@ -1,12 +1,15 @@
 import json
 import os
 import re
+import shutil
 import socket
 import sys
 from pathlib import Path
 
 APP_NAME = "beat-sync"
 APP_DISPLAY_NAME = "Beat Sync"
+APP_VERSION = "0.1.0"
+APP_ID = "roger05.beat-sync"      # Windows: タスクバーでのグループ化・通知に使う識別子
 LEGACY_APP_NAME = "bpm-dancer"
 IS_LINUX = sys.platform.startswith("linux")
 IS_WINDOWS = sys.platform == "win32"
@@ -22,6 +25,27 @@ def configure_qt_platform():
     if IS_LINUX:
         os.environ["QT_QPA_PLATFORM"] = os.environ.get(
             "BEAT_SYNC_QPA", os.environ.get("BPM_DANCER_QPA", "xcb"))
+
+
+def is_frozen():
+    """PyInstaller などで固めた実行ファイルとして動いているか。"""
+    return bool(getattr(sys, "frozen", False))
+
+
+def bundle_dir():
+    """同梱ファイル（assets など）の場所。固めた実行ファイルでは展開先、ソースからの実行ではこのファイルのあるフォルダ。"""
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+
+
+def set_windows_app_id():
+    """Windows のタスクバーに Python ではなくこのアプリとして表示させる。他の OS では何もしない。"""
+    if not IS_WINDOWS:
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+    except (AttributeError, OSError):
+        pass
 
 
 def is_hyprland():
@@ -53,9 +77,28 @@ def data_dir():
 
 
 def default_gifs_dir(source_dir):
-    """GIF フォルダの既定の場所。ソースツリーに gifs/ があればそれを使い（従来どおり）、無ければユーザーデータ領域。"""
+    """GIF フォルダの既定の場所。
+
+    ソースから実行していて、書き込める gifs/ がソースツリーにあればそれを使う（従来どおり）。
+    それ以外（固めた実行ファイル、/usr にインストールされた状態）ではユーザーデータ領域。
+    インストール先は読み取り専用だったり、起動のたびに作り直されたりするため、GIF を置かない。
+    """
     local = Path(source_dir) / "gifs"
-    return local if local.is_dir() else data_dir() / "gifs"
+    if not is_frozen() and local.is_dir() and os.access(local, os.W_OK):
+        return local
+    return data_dir() / "gifs"
+
+
+def seed_gifs(dest):
+    """dest に GIF が 1 つも無ければ、同梱の gifs/ があるときだけ中身をコピーする（初回起動用）。"""
+    dest, bundled = Path(dest), bundle_dir() / "gifs"
+    if dest.resolve() == bundled.resolve() or not bundled.is_dir():
+        return
+    if dest.is_dir() and any(p.suffix.lower() == ".gif" for p in dest.iterdir()):
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    for gif in sorted(bundled.glob("*.gif")):
+        shutil.copy2(gif, dest / gif.name)
 
 
 def debug(message):

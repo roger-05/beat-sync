@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Beat Sync
+Comment=Dancing GIF overlay that follows the BPM of your music
+Exec=beat-sync
+Icon=beat-sync
+Terminal=false
+Categories=AudioVideo;Audio;Utility;

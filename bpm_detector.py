@@ -1,8 +1,6 @@
 import argparse
 import math
-import shutil
 import statistics
-import subprocess
 import sys
 import threading
 import time
@@ -11,11 +9,13 @@ from collections import deque
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from audio_capture import com_apartment, find_monitor_source, list_sources, open_capture
+
 SR = 22050                  # 解析用サンプルレート（テンポ検出には低めで十分。軽くなる）
 N_FFT = 1024                # STFT の窓長（約 46 ms）
 HOP = 256                   # フレーム間隔（約 11.6 ms）。細かいほどテンポ精度が上がる
 FPS = SR / HOP              # オンセット包絡のフレームレート（約 86 fps）
-CHUNK = HOP * 4             # parec から一度に読むサンプル数（約 46 ms）
+CHUNK = HOP * 4             # キャプチャから一度に読むサンプル数（約 46 ms）
 N_BANDS = 24                # メルバンド数
 N_GROUPS = 4                # バンドをこの数のグループ（低域〜高域）に分け、グループごとにリズムを解析する
 F_MIN, F_MAX = 40.0, 10000.0
@@ -267,58 +267,12 @@ class BpmTracker:
 
 
 # ---------------------------------------------------------------------------
-# 音声キャプチャ（PulseAudio / PipeWire）
+# 検出スレッド（キャプチャの実装は audio_capture.py）
 # ---------------------------------------------------------------------------
-def _pactl(*args):
-    return subprocess.run(["pactl", *args], capture_output=True, text=True, check=True).stdout
-
-
-def list_sources():
-    return [line.split("\t")[1] for line in _pactl("list", "short", "sources").splitlines() if "\t" in line]
-
-
-def find_monitor_source():
-    """既定の出力デバイスのモニターソースを探す。"""
-    if not (shutil.which("pactl") and shutil.which("parec")):
-        raise RuntimeError("pactl/parec not found. Install libpulse (pipewire-pulse provides the server).")
-    monitors = [s for s in list_sources() if s.endswith(".monitor")]
-    default = _pactl("get-default-sink").strip() + ".monitor"
-    if default in monitors:
-        return default
-    if monitors:
-        return monitors[0]
-    raise RuntimeError("No .monitor source found. Check `pactl list short sources`.")
-
-
-class ParecCapture:
-    """`parec` を子プロセスとして起動し、float32 モノラルの生データを読む。
-
-    将来 Windows に対応するときは、同じ read() / stop() を持つ WASAPI ループバック版を作って差し替える。
-    """
-
-    def __init__(self, source):
-        cmd = ["parec", f"--device={source}", "--format=float32le", f"--rate={SR}", "--channels=1",
-               "--latency-msec=100", "--client-name=Beat Sync", "--stream-name=beat-detection"]
-        self._proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-    def read(self, nbytes):
-        return self._proc.stdout.read(nbytes)
-
-    def stop(self):
-        if self._proc.poll() is None:
-            self._proc.terminate()
-        try:
-            self._proc.wait(timeout=1.0)
-        except subprocess.TimeoutExpired:
-            self._proc.kill()
-            self._proc.wait()
-        self._proc.stdout.close()
-
-
 class BpmDetector:
     """キャプチャと BpmTracker をバックグラウンドスレッドで回す。.bpm はどのスレッドからでも読める。
 
-    - parec が落ちたら自動で再接続する（短時間に失敗が続いたときだけ error を立てて諦める）
+    - キャプチャが落ちたら自動で再接続する（短時間に失敗が続いたときだけ error を立てて諦める）
     - 「Automatic」の場合は既定の出力デバイスの変更（Bluetooth 接続など）を監視して自動で追従する
     """
 
@@ -350,17 +304,22 @@ class BpmDetector:
         self._stop.set()
         cap = self._cap
         if cap:
-            cap.stop()
+            cap.interrupt()                       # 読み取りを中断するだけ。後始末はキャプチャを作ったスレッドが行う
 
     def _watch_default_sink(self):
-        while not self._stop.wait(self.WATCH_INTERVAL):
-            try:
-                if find_monitor_source() != self.source and self._cap:
-                    self._cap.stop()              # 読み取りが終わり、_run が新しいソースで再接続する
-            except Exception:
-                pass
+        with com_apartment():
+            while not self._stop.wait(self.WATCH_INTERVAL):
+                try:
+                    if find_monitor_source() != self.source and self._cap:
+                        self._cap.interrupt()     # 読み取りが終わり、_run が新しいソースで再接続する
+                except Exception:
+                    pass
 
     def _run(self):
+        with com_apartment():
+            self._run_loop()
+
+    def _run_loop(self):
         quick_failures = 0
         while not self._stop.is_set():
             started = time.monotonic()
@@ -374,27 +333,27 @@ class BpmDetector:
                 return
             quick_failures = quick_failures + 1 if time.monotonic() - started < 3.0 else 0
             if quick_failures >= self.MAX_QUICK_FAILURES:
-                self.error = self.error or "parec keeps stopping. Check `pactl list short sources`."
+                self.error = self.error or "Audio capture keeps stopping. Check the audio source in the settings."
                 return
             self._stop.wait(1.0)                  # 少し待ってから再接続
 
     def _capture_loop(self):
-        cap = self._cap = ParecCapture(self.source)
-        nbytes = CHUNK * 4
+        cap = self._cap = open_capture(self.source, SR, CHUNK)
+        nbytes = CHUNK * 4                        # float32 = 4 バイト
         try:
-            while True:
+            while not self._stop.is_set():
                 buf = cap.read(nbytes)
                 if len(buf) < nbytes:
                     break
                 self.error = None                 # データが流れている間はエラーなし
                 self.tracker.feed(np.frombuffer(buf, dtype=np.float32))
         finally:
-            cap.stop()
+            cap.close()
 
 
 def main():
     ap = argparse.ArgumentParser(description="Print the BPM of whatever is playing on this machine.")
-    ap.add_argument("--source", help="PulseAudio/PipeWire source name (default: auto-detect monitor)")
+    ap.add_argument("--source", help="audio source name: PulseAudio/PipeWire monitor on Linux, output device name on Windows (default: auto-detect)")
     ap.add_argument("--list", action="store_true", help="list audio sources and exit")
     args = ap.parse_args()
 
@@ -403,7 +362,7 @@ def main():
             print("\n".join(list_sources()))
             return
         det = BpmDetector(args.source)
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+    except RuntimeError as e:
         sys.exit(f"error: {e}")
 
     print(f"source : {det.source}\nPlay some music (Ctrl+C to quit)\n")

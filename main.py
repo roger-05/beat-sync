@@ -8,7 +8,8 @@ import sys
 import time
 from pathlib import Path
 
-from compat import APP_DISPLAY_NAME, APP_NAME, IS_LINUX, config_dir, configure_qt_platform, default_gifs_dir, hyprland_window_floating
+from compat import (APP_DISPLAY_NAME, APP_NAME, APP_VERSION, IS_LINUX, config_dir, configure_qt_platform, default_gifs_dir,
+                    hyprland_window_floating, seed_gifs, set_windows_app_id)
 
 configure_qt_platform()      # PySide6 を import する前に呼ぶ必要がある
 
@@ -358,13 +359,19 @@ def make_tray(ctl, window, app):
 
 
 def main():
+    for stream in ("stdout", "stderr"):
+        if getattr(sys, stream) is None:         # コンソール無しの exe では None。print や argparse が落ちないように捨て先を用意する
+            setattr(sys, stream, open(os.devnull, "w"))
     ap = argparse.ArgumentParser(description="Dancing GIF overlay that follows the BPM of your music.")
     ap.add_argument("--gifs-dir", default=str(default_gifs_dir(Path(__file__).resolve().parent)))
     ap.add_argument("--minimized", action="store_true", help="start in the tray without the settings window")
     ap.add_argument("--fake-bpm", type=float, help="skip audio capture and pretend this BPM is playing")
     ap.add_argument("--stats", action="store_true", help="print CPU and memory use every 5 s (Linux only)")
+    ap.add_argument("--version", action="version", version=f"{APP_DISPLAY_NAME} {APP_VERSION}")
     args = ap.parse_args()
+    seed_gifs(args.gifs_dir)
 
+    set_windows_app_id()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_DISPLAY_NAME)

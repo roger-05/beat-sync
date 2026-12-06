@@ -1,0 +1,23 @@
+# Maintainer: roger-05
+pkgname=beat-sync
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Transparent GIF overlay whose playback speed follows the BPM of your system audio"
+arch=(any)
+url="https://github.com/roger-05/beat-sync"
+license=(MIT)
+depends=(python pyside6 python-pillow python-numpy libpulse)
+optdepends=('pipewire-pulse: PulseAudio server for PipeWire systems')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')   # replace with the real sum: updpkgsums
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -d "$pkgdir/usr/lib/$pkgname"
+  install -m644 main.py gui.py overlay.py compat.py bpm_detector.py audio_capture.py "$pkgdir/usr/lib/$pkgname/"
+  python -m compileall -q "$pkgdir/usr/lib/$pkgname"
+  install -Dm755 packaging/beat-sync "$pkgdir/usr/bin/beat-sync"
+  install -Dm644 packaging/beat-sync.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/beat-sync.png"
+  install -Dm644 packaging/beat-sync.desktop "$pkgdir/usr/share/applications/beat-sync.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

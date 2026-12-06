@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
                                QGroupBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
                                QPushButton, QSlider, QSpinBox, QVBoxLayout, QWidget)
 
-from bpm_detector import list_sources
+from audio_capture import list_monitor_sources
 
 THUMB = 72
 POSITIONS = [("Bottom right", "bottom-right"), ("Bottom left", "bottom-left"),
@@ -214,9 +214,8 @@ class SettingsWindow(QWidget):
         self.source.clear()
         self.source.addItem("Automatic (default output)", None)
         try:
-            for s in list_sources():
-                if s.endswith(".monitor"):
-                    self.source.addItem(s, s)
+            for s in list_monitor_sources():
+                self.source.addItem(s, s)
         except Exception:
             pass
         self.source.setCurrentIndex(max(0, self.source.findData(self.ctl.s["source"])))

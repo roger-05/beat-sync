@@ -1,6 +1,10 @@
 __pycache__/
 *.pyc
-tests/
 .venv/
 gifs/
 
+build/
+dist/
+.build-venv/
+.ruff_cache/
+.pytest_cache/

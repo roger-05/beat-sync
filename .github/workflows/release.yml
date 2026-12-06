@@ -1,0 +1,52 @@
+name: build
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q tests
+
+  windows-exe:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt pyinstaller pytest
+      - run: python -m pytest -q tests
+      - run: pyinstaller --noconfirm --clean packaging/beat-sync.spec
+      - run: Compress-Archive -Path dist/BeatSync -DestinationPath BeatSync-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: BeatSync-windows-x64, path: BeatSync-windows-x64.zip }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: BeatSync-windows-x64.zip }
+
+  appimage:
+    needs: test
+    runs-on: ubuntu-22.04      # old glibc on purpose: the AppImage runs on this glibc and newer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0
+      - run: pip install -r requirements.txt pyinstaller
+      - run: bash packaging/build_appimage.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: BeatSync-AppImage, path: dist/*.AppImage }
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: dist/*.AppImage }

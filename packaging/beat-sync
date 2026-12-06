@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python /usr/lib/beat-sync/main.py "$@"
