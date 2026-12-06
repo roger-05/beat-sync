@@ -35,5 +35,5 @@ if [ ! -x "$TOOL" ]; then
     chmod +x "$TOOL"
 fi
 mkdir -p dist
-ARCH=x86_64 "$TOOL" --appimage-extract-and-run "$APPDIR" "$OUT"
+ARCH=x86_64 "$TOOL" --appimage-extract-and-run --comp zstd -n "$APPDIR" "$OUT"
 echo "Done: $OUT"

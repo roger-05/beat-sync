@@ -1,4 +1,5 @@
 import argparse
+import faulthandler
 import copy
 import json
 import os
@@ -362,6 +363,11 @@ def main():
     for stream in ("stdout", "stderr"):
         if getattr(sys, stream) is None:         # コンソール無しの exe では None。print や argparse が落ちないように捨て先を用意する
             setattr(sys, stream, open(os.devnull, "w"))
+    try:                                         # ネイティブ層のクラッシュ（segfault）でも、どの Python 行で落ちたかを残す
+        config_dir().mkdir(parents=True, exist_ok=True)
+        faulthandler.enable(open(config_dir() / "crash.log", "a"))
+    except OSError:
+        pass
     ap = argparse.ArgumentParser(description="Dancing GIF overlay that follows the BPM of your music.")
     ap.add_argument("--gifs-dir", default=str(default_gifs_dir(Path(__file__).resolve().parent)))
     ap.add_argument("--minimized", action="store_true", help="start in the tray without the settings window")

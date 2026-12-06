@@ -17,8 +17,37 @@ if (root / "gifs").is_dir():                                  # optional: ship s
 
 icon = root / "packaging" / "icon.ico"                        # optional
 
-a = Analysis([str(root / "main.py")], pathex=[str(root)], datas=datas, hiddenimports=hiddenimports,
-             excludes=["tkinter", "unittest", "pydoc"])
+# Modules the app never imports. PySide6 and Pillow are huge, and PyInstaller pulls in their optional parts.
+excludes = ["tkinter", "unittest", "pydoc",
+            "PySide6.QtNetwork", "PySide6.QtSvg", "PySide6.QtPdf",
+            "PIL._avif", "PIL._webp", "PIL._imagingcms", "PIL._imagingft", "PIL._imagingtk", "yaml"]
+
+a = Analysis([str(root / "main.py")], pathex=[str(root)], datas=datas, hiddenimports=hiddenimports, excludes=excludes)
+
+# Qt files the app never uses. Matched against the path inside the bundle. Biggest wins:
+# translations, the software-OpenGL fallback (Windows), the GTK theme and its libraries (Linux), Wayland and Qt-network bits.
+# Linux always runs through xcb (see compat.configure_qt_platform).
+DROP = (
+    "Qt/translations", "/translations/",
+    "opengl32sw", "d3dcompiler", "Qt6Pdf", "Qt6Svg", "Qt6Network",
+    "imageformats/libqsvg", "imageformats/qsvg", "imageformats/libqtiff", "imageformats/qtiff", "imageformats/libqwebp",
+    "imageformats/qwebp", "imageformats/libqicns", "imageformats/qicns", "imageformats/libqtga", "imageformats/qtga",
+    "imageformats/libqwbmp", "imageformats/qwbmp", "imageformats/qpdf", "imageformats/libqpdf",
+    "plugins/iconengines", "plugins/tls", "plugins/networkinformation", "plugins/generic",
+    "plugins/egldeviceintegrations", "plugins/platformthemes/libqgtk3",
+    "platforms/libqeglfs", "platforms/libqlinuxfb", "platforms/libqminimal", "platforms/libqvkkhrdisplay", "platforms/libqvnc",
+    "platforms/libqwayland", "wayland-", "libQt6Wayland", "libwayland-",
+    "platforms/qdirect2d", "platforms/qminimal",
+    "libgtk-3", "libgdk-3", "libgdk_pixbuf", "libatk", "libatspi", "libcairo", "libpango", "libepoxy", "libfribidi",
+    "libthai", "libdatrie",
+    # Font stack: must come from the host. A bundled copy older than the host's /etc/fonts config fails to parse it and crashes.
+    "libfontconfig.so", "libfreetype.so", "libharfbuzz.so", "libexpat.so",
+    # Same reasoning for the C++ runtime and the graphics stack: the user's system versions are newer than the build machine's.
+    "libstdc++.so", "libgcc_s.so", "libGL.so", "libGLX.so", "libEGL.so", "libdrm.so", "libgbm.so",
+)
+a.binaries = [b for b in a.binaries if not any(pattern in b[0] for pattern in DROP)]
+a.datas = [d for d in a.datas if not any(pattern in d[0] for pattern in DROP)]
+
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="BeatSync", console=False,
           icon=str(icon) if icon.exists() and sys.platform == "win32" else None)
